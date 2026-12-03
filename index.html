@@ -488,7 +488,7 @@
     var head = [], core = [], mid = [], tail = [];
     if(ts.length) head.push("直近" + n + "試合の平均スコアは" + avgOf(ts).toFixed(1) + "。");
     // コース特徴との相性（登録済み全ラウンドで、パー比のスコアを特徴あり/なしで比較）
-    var rel = all.map(function(r){ var t = total(r); return t == null ? null : { rel: t - parSum(r), traits: COURSE_INFO[r.course] || [] }; }).filter(function(x){ return x; });
+    var rel = all.map(function(r){ var t = total(r); return t == null ? null : { rel: t - parSum(r), traits: COURSE_INFO[r.course] || [], course: r.course }; }).filter(function(x){ return x; });
     if(rel.length >= 6){
       var best = null, worst = null;
       Object.keys(TRAIT_LABEL).forEach(function(k){
@@ -503,12 +503,16 @@
       if(best) head.push("長所は" + TRAIT_GOOD[best.k] + "点。");
       if(worst) head.push("短所は" + TRAIT_BAD[worst.k] + "点。");
     }
-    // 直近5試合のコースの顔ぶれ
-    var cnt = {};
-    rs.forEach(function(r){ (COURSE_INFO[r.course] || []).forEach(function(k){ cnt[k] = (cnt[k] || 0) + 1; }); });
-    var dom = null;
-    Object.keys(cnt).forEach(function(k){ if(cnt[k] >= 3 && (!dom || cnt[k] > cnt[dom])) dom = k; });
-    if(dom) mid.push("直近は" + TRAIT_LABEL[dom] + "コースが中心。");
+    // 得意そうなコース（登録済み全ラウンドのパー比スコアが最も良いコース）
+    var fave = "";
+    if(rel.length){
+      var overallRel = avgOf(rel.map(function(x){ return x.rel; }));
+      var byC = {};
+      rel.forEach(function(x){ (byC[x.course] = byC[x.course] || []).push(x.rel); });
+      var bestC = null, bestV = null;
+      Object.keys(byC).forEach(function(c){ var v = avgOf(byC[c]); if(bestV === null || v < bestV){ bestV = v; bestC = c; } });
+      if(bestC && overallRel - bestV >= 4) fave = "得意そうなのは" + bestC + "。";
+    }
     if(ts.length >= 4){
       var d = (ts[0] + ts[1]) / 2 - avgOf(ts.slice(2));
       if(d <= -2) mid.push("最近の試合ほどスコアが良くなっていて上向き。");
@@ -554,7 +558,8 @@
     }
     var parts = head.concat(core, mid, tail);
     var text = parts.join("");
-    while(text.length > 150 && parts.length > 1){ parts.pop(); text = parts.join(""); }
+    while(parts.length > 1 && (text + fave).length > 150){ parts.pop(); text = parts.join(""); }
+    text += fave;
     if(text.length > 150) text = text.slice(0, 150);
     return text;
   }
