@@ -100,6 +100,10 @@
     </div>
     <div class="chart" id="chart"></div>
     <p class="note" id="chart-note"></p>
+    <div class="tend">
+      <div class="tend-item"><b>直近5試合の傾向</b>：<span id="tend-cur">–</span></div>
+    </div>
+    <p class="note">直近5試合のスコアと、登録済みラウンド全体でのコースの特徴（公式情報）との相性から自動で集計しています。ラウンドが増えると自動で更新されます。</p>
   </section>
 
   <section class="card">
@@ -115,11 +119,6 @@
       <tr><td>ダブルボギー（1試合平均）</td><td id="cmp-dbl-u">–</td><td id="cmp-dbl-t">–</td></tr>
       <tr><td>トリプルボギー以上（1試合平均）</td><td id="cmp-tpl-u">–</td><td id="cmp-tpl-t">–</td></tr>
     </table>
-    <div class="tend">
-      <div class="tend-item"><b>しんごの傾向</b>：<span id="tend-u">–</span></div>
-      <div class="tend-item"><b>たくろーの傾向</b>：<span id="tend-t">–</span></div>
-    </div>
-    <p class="note">直近5試合のスコアから自動で集計したコメントです。ラウンドが増えると自動で更新されます。</p>
   </section>
 
   <section class="card">
@@ -451,48 +450,98 @@
       putt: ps.length ? (ps.reduce(function(a,b){ return a+b; },0)/ps.length).toFixed(1) : "–"
     };
   }
+  // コースの特徴（公式サイト等の情報から。キー: long=距離が長い, short=距離が短い, wide=FW広い,
+  // narrow=FW狭い, flat=フラット, updown=アップダウン, water=池が多い, bunker=バンカーが多い,
+  // green=グリーン起伏, woods=林でセパレート, blind=ブラインド, dogleg=ドッグレッグ）
+  var COURSE_INFO = {
+    "フォレスト市川": ["flat","wide"],
+    "西脇カントリークラブ": ["wide","long","bunker"],
+    "粟賀ゴルフ倶楽部": ["flat","wide","water"],
+    "大岡ゴルフクラブ": ["updown","woods"],
+    "パインレーク": ["long","water","green"],
+    "サングレート": ["short","water","green"],
+    "アオノコース": ["flat","wide"],
+    "神戸パインウッズ": ["flat","bunker"],
+    "花屋敷ゴルフ よかわコース": ["long","wide","water"],
+    "淡路カントリー倶楽部": ["wide","woods","dogleg"],
+    "福崎東洋": ["flat","wide","bunker"],
+    "随縁カントリークラブ": ["narrow","dogleg","blind"],
+    "滝野カントリー 八千代コース": ["woods","green","water"],
+    "旭国際姫路CC": ["short","flat","water","dogleg"],
+    "吉川ロイヤル": ["blind","long"]
+  };
+  var TRAIT_LABEL = { long: "距離の長い", short: "距離の短い", wide: "フェアウェイの広い", narrow: "フェアウェイの狭い", flat: "フラットな", updown: "アップダウンのある", water: "池の多い", bunker: "バンカーの多い", green: "グリーンの起伏が大きい", woods: "林間の", blind: "ブラインドの多い", dogleg: "ドッグレッグの多い" };
+  var TRAIT_GOOD = { long: "距離の長いコースでもスコアをまとめられている", short: "距離の短いコースではしっかりまとめている", wide: "フェアウェイの広いコースでスコアが良い", narrow: "フェアウェイの狭いコースでも安定している", flat: "フラットなコースではスコアをまとめられる", updown: "アップダウンのあるコースでも安定している", water: "池の多いコースでも崩れない", bunker: "バンカーの多いコースでも崩れない", green: "グリーンの起伏が大きいコースでも安定している", woods: "林でセパレートされたコースでは安定している", blind: "ブラインドのあるコースでも対応できている", dogleg: "ドッグレッグの多いコースでも安定している" };
+  var TRAIT_BAD = { long: "距離の長いコースではスコアを落としがちな", short: "距離の短いコースでも伸ばしきれていない", wide: "フェアウェイの広いコースでもスコアがまとまらない", narrow: "フェアウェイの狭いコースでは苦戦する", flat: "フラットなコースでも取りこぼしが多い", updown: "アップダウンのあるコースでは崩れがちな", water: "池の多いコースでは大叩きが出やすい", bunker: "バンカーの多いコースではスコアを落としがちな", green: "グリーンの起伏が大きいコースでは苦戦しがちな", woods: "林でセパレートされたコースではスコアを落としがちな", blind: "ブラインドのあるコースでは落としがちな", dogleg: "ドッグレッグの多いコースでは苦戦する" };
+  function parSum(r){
+    if(r.holes && r.holes.length) return r.holes.reduce(function(a,h){ return a + h.par; }, 0);
+    return 72;
+  }
   function tendencyText(pid){
-    var rs = rounds.filter(function(r){ return r.player === pid && inYear(r) && inCourse(r); })
-      .sort(function(a,b){ return a.date < b.date ? 1 : (a.date > b.date ? -1 : 0); }).slice(0,5);
+    var all = rounds.filter(function(r){ return r.player === pid && inYear(r) && inCourse(r); })
+      .sort(function(a,b){ return a.date < b.date ? 1 : (a.date > b.date ? -1 : 0); });
+    var rs = all.slice(0,5);
     if(!rs.length) return "まだラウンドが登録されていません。";
     var n = rs.length;
     function avgOf(a){ return a.reduce(function(x,y){ return x+y; },0)/a.length; }
     var ts = rs.map(total).filter(function(x){ return x != null; });
-    var parts = [];
-    if(ts.length) parts.push("直近" + n + "試合の平均スコアは" + avgOf(ts).toFixed(1) + "。");
+    var head = [], core = [], mid = [], tail = [];
+    if(ts.length) head.push("直近" + n + "試合の平均スコアは" + avgOf(ts).toFixed(1) + "。");
+    // コース特徴との相性（登録済み全ラウンドで、パー比のスコアを特徴あり/なしで比較）
+    var rel = all.map(function(r){ var t = total(r); return t == null ? null : { rel: t - parSum(r), traits: COURSE_INFO[r.course] || [] }; }).filter(function(x){ return x; });
+    if(rel.length >= 6){
+      var best = null, worst = null;
+      Object.keys(TRAIT_LABEL).forEach(function(k){
+        var withT = rel.filter(function(x){ return x.traits.indexOf(k) >= 0; });
+        var withoutT = rel.filter(function(x){ return x.traits.indexOf(k) < 0; });
+        if(withT.length >= 3 && withoutT.length >= 3){
+          var diff = avgOf(withT.map(function(x){ return x.rel; })) - avgOf(withoutT.map(function(x){ return x.rel; }));
+          if(diff <= -2.5 && (!best || diff < best.diff)) best = { k: k, diff: diff };
+          if(diff >= 3 && (!worst || diff > worst.diff)) worst = { k: k, diff: diff };
+        }
+      });
+      if(best) head.push("長所は" + TRAIT_GOOD[best.k] + "点。");
+      if(worst) head.push("短所は" + TRAIT_BAD[worst.k] + "点。");
+    }
+    // 直近5試合のコースの顔ぶれ
+    var cnt = {};
+    rs.forEach(function(r){ (COURSE_INFO[r.course] || []).forEach(function(k){ cnt[k] = (cnt[k] || 0) + 1; }); });
+    var dom = null;
+    Object.keys(cnt).forEach(function(k){ if(cnt[k] >= 3 && (!dom || cnt[k] > cnt[dom])) dom = k; });
+    if(dom) mid.push("直近は" + TRAIT_LABEL[dom] + "コースが中心。");
     if(ts.length >= 4){
       var d = (ts[0] + ts[1]) / 2 - avgOf(ts.slice(2));
-      if(d <= -2) parts.push("最近の試合ほどスコアが良くなっていて上向き。");
-      else if(d >= 2) parts.push("直近はややスコアが落ちていて下降気味。");
+      if(d <= -2) mid.push("最近の試合ほどスコアが良くなっていて上向き。");
+      else if(d >= 2) mid.push("直近はややスコアが落ちていて下降気味。");
     }
     if(ts.length >= 3){
       var sp = Math.max.apply(null, ts) - Math.min.apply(null, ts);
-      if(sp <= 6) parts.push("スコアのばらつきが小さく安定している。");
-      else if(sp >= 12) parts.push("スコアの波が大きく、好不調がはっきり出る。");
+      if(sp <= 6) mid.push("スコアのばらつきが小さく安定している。");
+      else if(sp >= 12) mid.push("スコアの波が大きく、好不調がはっきり出る。");
     }
     var ps = rs.map(function(r){ return r.putts; }).filter(function(x){ return x; });
     if(ps.length){
       var pa = avgOf(ps);
-      if(pa <= 33) parts.push("パットは平均" + pa.toFixed(1) + "と好調。");
-      else if(pa >= 38) parts.push("パットは平均" + pa.toFixed(1) + "と課題が残る。");
-      else parts.push("パットは平均" + pa.toFixed(1) + "。");
+      if(pa <= 33) core.push("パットは平均" + pa.toFixed(1) + "と好調。");
+      else if(pa >= 38) core.push("パットは平均" + pa.toFixed(1) + "と課題が残る。");
+      else core.push("パットは平均" + pa.toFixed(1) + "。");
     }
     var hr = rs.filter(function(r){ return r.holes && r.holes.length; });
     if(hr.length){
       var b = 0, big = 0;
       hr.forEach(function(r){ r.holes.forEach(function(h){ var dd = h.s - h.par; if(dd <= -1) b++; else if(dd >= 2) big++; }); });
       var bigPer = big / hr.length;
-      if(b >= 5) parts.push("バーディーは" + n + "試合で" + b + "個と攻撃的。");
-      else if(b === 0) parts.push("バーディーがなく、あと一歩が遠い。");
-      if(bigPer >= 2.5) parts.push("ダボ以上の大叩きが1試合平均" + bigPer.toFixed(1) + "ホールと多く、崩れるホールが課題。");
-      else if(bigPer <= 1) parts.push("ダボ以上の大叩きが少なく、大きな崩れがない。");
+      if(b >= 5) tail.push("バーディーは" + n + "試合で" + b + "個と攻撃的。");
+      else if(b === 0) tail.push("バーディーがなく、あと一歩が遠い。");
+      if(bigPer >= 2.5) core.push("ダボ以上の大叩きが1試合平均" + bigPer.toFixed(1) + "ホールと多く、崩れるホールが課題。");
+      else if(bigPer <= 1) core.push("ダボ以上の大叩きが少なく、大きな崩れがない。");
     }
     var os = rs.map(function(r){ return r.out; }).filter(function(x){ return x; });
     var is2 = rs.map(function(r){ return r.inn; }).filter(function(x){ return x; });
     if(os.length >= 3 && is2.length >= 3){
       var hd = avgOf(is2) - avgOf(os);
-      if(hd >= 3) parts.push("後半（IN）に崩れがち。");
-      else if(hd <= -3) parts.push("後半（IN）に強い。");
+      if(hd >= 3) tail.push("後半（IN）に崩れがち。");
+      else if(hd <= -3) tail.push("後半（IN）に強い。");
     }
     var opp = pid === "umemura" ? "takuro" : "umemura";
     var om = {};
@@ -500,12 +549,13 @@
     var w = 0, l = 0;
     rs.forEach(function(r){ var res = matchResult(r, om[r.date + "|" + r.course]); if(res === "win") w++; else if(res === "lose") l++; });
     if(w + l >= 3){
-      if(w > l) parts.push("この5試合の対戦は" + w + "勝" + l + "敗とリード。");
-      else if(l > w) parts.push("この5試合の対戦は" + w + "勝" + l + "敗とリードを許している。");
+      if(w > l) tail.push("この5試合の対戦は" + w + "勝" + l + "敗とリード。");
+      else if(l > w) tail.push("この5試合の対戦は" + w + "勝" + l + "敗とリードを許している。");
     }
+    var parts = head.concat(core, mid, tail);
     var text = parts.join("");
-    while(text.length > 100 && parts.length > 1){ parts.pop(); text = parts.join(""); }
-    if(text.length > 100) text = text.slice(0, 100);
+    while(text.length > 150 && parts.length > 1){ parts.pop(); text = parts.join(""); }
+    if(text.length > 150) text = text.slice(0, 150);
     return text;
   }
   function detailHtml(r){
@@ -555,8 +605,7 @@
     document.getElementById("cmp-dbl-t").textContent = ht.dbl;
     document.getElementById("cmp-tpl-u").textContent = hu.tpl;
     document.getElementById("cmp-tpl-t").textContent = ht.tpl;
-    document.getElementById("tend-u").textContent = tendencyText("umemura");
-    document.getElementById("tend-t").textContent = tendencyText("takuro");
+    document.getElementById("tend-cur").textContent = tendencyText(currentPlayer);
     var sorted = rounds.filter(function(r){ return r.player === currentPlayer && inYear(r) && inCourse(r); }).sort(function(a,b){ return a.date < b.date ? 1 : (a.date > b.date ? -1 : 0); });
     // サマリー
     var totals = sorted.map(total).filter(function(x){ return x != null; });
