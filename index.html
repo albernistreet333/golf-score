@@ -60,6 +60,9 @@
   .cmp th,.cmp td{padding:8px 6px; border-bottom:1px solid var(--line); text-align:center;}
   .cmp th:first-child,.cmp td:first-child{text-align:left; color:var(--muted); font-size:12px;}
   .cmp td b{color:var(--green-dark); font-size:16px;}
+  .tend{margin-top:12px; display:grid; gap:8px;}
+  .tend-item{background:var(--accent); border-radius:10px; padding:10px 12px; font-size:13px; line-height:1.6;}
+  .tend-item b{color:var(--green-dark);}
   .detail-btn{background:none; color:var(--green); font-size:12px; padding:4px 0 0; font-weight:700;}
   .score-table{width:100%; border-collapse:collapse; font-size:13px; margin-top:8px;}
   .score-table th,.score-table td{padding:5px 4px; border-bottom:1px solid var(--line); text-align:center;}
@@ -112,6 +115,11 @@
       <tr><td>ダブルボギー（1試合平均）</td><td id="cmp-dbl-u">–</td><td id="cmp-dbl-t">–</td></tr>
       <tr><td>トリプルボギー以上（1試合平均）</td><td id="cmp-tpl-u">–</td><td id="cmp-tpl-t">–</td></tr>
     </table>
+    <div class="tend">
+      <div class="tend-item"><b>しんごの傾向</b>：<span id="tend-u">–</span></div>
+      <div class="tend-item"><b>たくろーの傾向</b>：<span id="tend-t">–</span></div>
+    </div>
+    <p class="note">直近5試合のスコアから自動で集計したコメントです。ラウンドが増えると自動で更新されます。</p>
   </section>
 
   <section class="card">
@@ -443,6 +451,63 @@
       putt: ps.length ? (ps.reduce(function(a,b){ return a+b; },0)/ps.length).toFixed(1) : "–"
     };
   }
+  function tendencyText(pid){
+    var rs = rounds.filter(function(r){ return r.player === pid && inYear(r) && inCourse(r); })
+      .sort(function(a,b){ return a.date < b.date ? 1 : (a.date > b.date ? -1 : 0); }).slice(0,5);
+    if(!rs.length) return "まだラウンドが登録されていません。";
+    var n = rs.length;
+    function avgOf(a){ return a.reduce(function(x,y){ return x+y; },0)/a.length; }
+    var ts = rs.map(total).filter(function(x){ return x != null; });
+    var parts = [];
+    if(ts.length) parts.push("直近" + n + "試合の平均スコアは" + avgOf(ts).toFixed(1) + "。");
+    if(ts.length >= 4){
+      var d = (ts[0] + ts[1]) / 2 - avgOf(ts.slice(2));
+      if(d <= -2) parts.push("最近の試合ほどスコアが良くなっていて上向き。");
+      else if(d >= 2) parts.push("直近はややスコアが落ちていて下降気味。");
+    }
+    if(ts.length >= 3){
+      var sp = Math.max.apply(null, ts) - Math.min.apply(null, ts);
+      if(sp <= 6) parts.push("スコアのばらつきが小さく安定している。");
+      else if(sp >= 12) parts.push("スコアの波が大きく、好不調がはっきり出る。");
+    }
+    var ps = rs.map(function(r){ return r.putts; }).filter(function(x){ return x; });
+    if(ps.length){
+      var pa = avgOf(ps);
+      if(pa <= 33) parts.push("パットは平均" + pa.toFixed(1) + "と好調。");
+      else if(pa >= 38) parts.push("パットは平均" + pa.toFixed(1) + "と課題が残る。");
+      else parts.push("パットは平均" + pa.toFixed(1) + "。");
+    }
+    var hr = rs.filter(function(r){ return r.holes && r.holes.length; });
+    if(hr.length){
+      var b = 0, big = 0;
+      hr.forEach(function(r){ r.holes.forEach(function(h){ var dd = h.s - h.par; if(dd <= -1) b++; else if(dd >= 2) big++; }); });
+      var bigPer = big / hr.length;
+      if(b >= 5) parts.push("バーディーは" + n + "試合で" + b + "個と攻撃的。");
+      else if(b === 0) parts.push("バーディーがなく、あと一歩が遠い。");
+      if(bigPer >= 2.5) parts.push("ダボ以上の大叩きが1試合平均" + bigPer.toFixed(1) + "ホールと多く、崩れるホールが課題。");
+      else if(bigPer <= 1) parts.push("ダボ以上の大叩きが少なく、大きな崩れがない。");
+    }
+    var os = rs.map(function(r){ return r.out; }).filter(function(x){ return x; });
+    var is2 = rs.map(function(r){ return r.inn; }).filter(function(x){ return x; });
+    if(os.length >= 3 && is2.length >= 3){
+      var hd = avgOf(is2) - avgOf(os);
+      if(hd >= 3) parts.push("後半（IN）に崩れがち。");
+      else if(hd <= -3) parts.push("後半（IN）に強い。");
+    }
+    var opp = pid === "umemura" ? "takuro" : "umemura";
+    var om = {};
+    rounds.forEach(function(r){ if(r.player === opp) om[r.date + "|" + r.course] = r; });
+    var w = 0, l = 0;
+    rs.forEach(function(r){ var res = matchResult(r, om[r.date + "|" + r.course]); if(res === "win") w++; else if(res === "lose") l++; });
+    if(w + l >= 3){
+      if(w > l) parts.push("この5試合の対戦は" + w + "勝" + l + "敗とリード。");
+      else if(l > w) parts.push("この5試合の対戦は" + w + "勝" + l + "敗とリードを許している。");
+    }
+    var text = parts.join("");
+    while(text.length > 100 && parts.length > 1){ parts.pop(); text = parts.join(""); }
+    if(text.length > 100) text = text.slice(0, 100);
+    return text;
+  }
   function detailHtml(r){
     if(!r.holes || !r.holes.length) return "";
     function row(h){
@@ -490,6 +555,8 @@
     document.getElementById("cmp-dbl-t").textContent = ht.dbl;
     document.getElementById("cmp-tpl-u").textContent = hu.tpl;
     document.getElementById("cmp-tpl-t").textContent = ht.tpl;
+    document.getElementById("tend-u").textContent = tendencyText("umemura");
+    document.getElementById("tend-t").textContent = tendencyText("takuro");
     var sorted = rounds.filter(function(r){ return r.player === currentPlayer && inYear(r) && inCourse(r); }).sort(function(a,b){ return a.date < b.date ? 1 : (a.date > b.date ? -1 : 0); });
     // サマリー
     var totals = sorted.map(total).filter(function(x){ return x != null; });
