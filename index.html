@@ -115,6 +115,7 @@
       <tr><td>ベスト</td><td id="cmp-best-u">–</td><td id="cmp-best-t">–</td></tr>
       <tr><td>平均パット</td><td id="cmp-putt-u">–</td><td id="cmp-putt-t">–</td></tr>
       <tr><td>バーディー（1試合平均）</td><td id="cmp-birdie-u">–</td><td id="cmp-birdie-t">–</td></tr>
+      <tr><td>パー（1試合平均）</td><td id="cmp-par-u">–</td><td id="cmp-par-t">–</td></tr>
       <tr><td>ボギー（1試合平均）</td><td id="cmp-bogey-u">–</td><td id="cmp-bogey-t">–</td></tr>
       <tr><td>ダブルボギー（1試合平均）</td><td id="cmp-dbl-u">–</td><td id="cmp-dbl-t">–</td></tr>
       <tr><td>トリプルボギー以上（1試合平均）</td><td id="cmp-tpl-u">–</td><td id="cmp-tpl-t">–</td></tr>
@@ -580,11 +581,12 @@
   }
   function holeStats(pid){
     var rs = rounds.filter(function(r){ return r.player === pid && inYear(r) && inCourse(r) && r.holes && r.holes.length; });
-    var c = { birdie: 0, bogey: 0, dbl: 0, tpl: 0 };
+    var c = { birdie: 0, par: 0, bogey: 0, dbl: 0, tpl: 0 };
     rs.forEach(function(r){
       r.holes.forEach(function(h){
         var d = h.s - h.par;
         if(d <= -1) c.birdie++;
+        else if(d === 0) c.par++;
         else if(d === 1) c.bogey++;
         else if(d === 2) c.dbl++;
         else if(d >= 3) c.tpl++;
@@ -592,7 +594,7 @@
     });
     var n = rs.length;
     function av(x){ return n ? (x / n).toFixed(1) : "–"; }
-    return { birdie: av(c.birdie), bogey: av(c.bogey), dbl: av(c.dbl), tpl: av(c.tpl) };
+    return { birdie: av(c.birdie), par: av(c.par), bogey: av(c.bogey), dbl: av(c.dbl), tpl: av(c.tpl) };
   }
   function holeCounts(r){
     var b = 0, p = 0;
@@ -788,6 +790,8 @@
     var hu = holeStats("umemura"), ht = holeStats("takuro");
     document.getElementById("cmp-birdie-u").textContent = hu.birdie;
     document.getElementById("cmp-birdie-t").textContent = ht.birdie;
+    document.getElementById("cmp-par-u").textContent = hu.par;
+    document.getElementById("cmp-par-t").textContent = ht.par;
     document.getElementById("cmp-bogey-u").textContent = hu.bogey;
     document.getElementById("cmp-bogey-t").textContent = ht.bogey;
     document.getElementById("cmp-dbl-u").textContent = hu.dbl;
