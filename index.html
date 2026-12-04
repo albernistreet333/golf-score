@@ -145,7 +145,7 @@
       <tr><td>通算勝利</td><td id="rec-win-u">–</td><td id="rec-win-t">–</td></tr>
     </table>
     <div id="rec-h2h" style="margin-top:10px; font-size:13px; line-height:1.9;"></div>
-    <p class="note">全期間（オープン戦を含む）の記録です。</p>
+    <p class="note">オープン戦を除く全期間の記録です。</p>
   </section>
 
 
@@ -668,6 +668,7 @@
       var br = null, bv = null;
       rounds.forEach(function(r){
         if (r.player !== pid) return;
+        if (OPEN_MATCHES[r.date + "|" + r.course]) return;
         var v = fn(r); if (v == null) return;
         if (bv === null || (mode === "min" ? v < bv : v > bv)){ bv = v; br = r; }
       });
@@ -684,7 +685,7 @@
     set("rec-bird-t", pick("takuro", function(r){ return r.holes && r.holes.length ? holeCounts(r).b : null; }, "max"), "個");
     var byKey = {};
     rounds.forEach(function(r){ (byKey[r.date + "|" + r.course] = byKey[r.date + "|" + r.course] || {})[r.player] = r; });
-    var keys = Object.keys(byKey).filter(function(k){ return byKey[k].umemura && byKey[k].takuro; }).sort();
+    var keys = Object.keys(byKey).filter(function(k){ return byKey[k].umemura && byKey[k].takuro && !OPEN_MATCHES[k]; }).sort();
     var wu = 0, wt = 0, bestMargin = null, su = 0, st = 0, maxSu = 0, maxSt = 0;
     keys.forEach(function(k){
       var u = byKey[k].umemura, t = byKey[k].takuro, res = matchResult(u, t);
