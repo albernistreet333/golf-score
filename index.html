@@ -134,27 +134,6 @@
   </section>
 
 
-  <section class="card">
-    <h2>ラウンド登録</h2>
-    <label>プレイヤー</label>
-    <div class="seg">
-      <button type="button" class="on" id="seg-umemura">しんご</button>
-      <button type="button" id="seg-takuro">たくろー</button>
-    </div>
-    <label>日付</label>
-    <input type="date" id="f-date">
-    <label>ゴルフ場</label>
-    <input type="text" id="f-course" placeholder="例：三日月カントリークラブ">
-    <div class="row3">
-      <div><label>OUT</label><input type="number" id="f-out" inputmode="numeric" placeholder="45"></div>
-      <div><label>IN</label><input type="number" id="f-in" inputmode="numeric" placeholder="46"></div>
-      <div><label>パット数</label><input type="number" id="f-putts" inputmode="numeric" placeholder="34"></div>
-    </div>
-    <div class="total-box">合計スコア <b id="f-total">–</b></div>
-    <label>メモ</label>
-    <textarea id="f-memo" rows="2" placeholder="同伴者、天候、調子など"></textarea>
-    <button class="btn-main" id="btn-add">登録する</button>
-  </section>
 
   <section class="card">
     <h2>ラウンド履歴（<span id="list-name">梅村</span>）</h2>
@@ -625,7 +604,6 @@
   })();
   var NAMES = { umemura: "しんご", takuro: "たくろー" };
   var currentPlayer = "umemura";
-  var formPlayer = "umemura";
   var currentYear = "all";
   var currentCourse = "all";
   var currentSeries = "all";
@@ -1072,35 +1050,6 @@
       });
     }
   }
-  function updTotal(){
-    var o = parseInt(document.getElementById("f-out").value, 10);
-    var i = parseInt(document.getElementById("f-in").value, 10);
-    var t = (isNaN(o) ? 0 : o) + (isNaN(i) ? 0 : i);
-    document.getElementById("f-total").textContent = (isNaN(o) && isNaN(i)) ? "–" : t;
-  }
-  document.getElementById("f-out").addEventListener("input", updTotal);
-  document.getElementById("f-in").addEventListener("input", updTotal);
-  document.getElementById("f-date").value = new Date().toISOString().slice(0,10);
-  document.getElementById("btn-add").addEventListener("click", function(){
-    var date = document.getElementById("f-date").value;
-    var course = document.getElementById("f-course").value.trim();
-    var out = parseInt(document.getElementById("f-out").value, 10);
-    var inn = parseInt(document.getElementById("f-in").value, 10);
-    var putts = parseInt(document.getElementById("f-putts").value, 10);
-    var memo = document.getElementById("f-memo").value.trim();
-    if(!date){ alert("日付を入れてください"); return; }
-    if(isNaN(out) && isNaN(inn)){ alert("OUTかINのスコアを入れてください"); return; }
-    rounds.push({ id: "r" + Date.now(), player: formPlayer, date: date, course: course, out: isNaN(out) ? null : out, inn: isNaN(inn) ? null : inn, putts: isNaN(putts) ? null : putts, memo: memo });
-    currentPlayer = formPlayer;
-    save(); render();
-    document.getElementById("f-course").value = "";
-    document.getElementById("f-out").value = "";
-    document.getElementById("f-in").value = "";
-    document.getElementById("f-putts").value = "";
-    document.getElementById("f-memo").value = "";
-    updTotal();
-    alert("登録しました");
-  });
   document.getElementById("btn-export").addEventListener("click", function(){
     var blob = new Blob([JSON.stringify(rounds, null, 2)], {type: "application/json"});
     var a = document.createElement("a");
@@ -1128,13 +1077,6 @@
   function setTab(pid){ currentPlayer = pid; render(); }
   document.getElementById("tab-umemura").addEventListener("click", function(){ setTab("umemura"); });
   document.getElementById("tab-takuro").addEventListener("click", function(){ setTab("takuro"); });
-  function setSeg(pid){
-    formPlayer = pid;
-    document.getElementById("seg-umemura").className = pid === "umemura" ? "on" : "";
-    document.getElementById("seg-takuro").className = pid === "takuro" ? "on" : "";
-  }
-  document.getElementById("seg-umemura").addEventListener("click", function(){ setSeg("umemura"); });
-  document.getElementById("seg-takuro").addEventListener("click", function(){ setSeg("takuro"); });
   document.getElementById("year-sel").addEventListener("change", function(){ currentYear = this.value; render(); });
   document.getElementById("course-sel").addEventListener("change", function(){ currentCourse = this.value; render(); });
   document.getElementById("series-sel").addEventListener("change", function(){ currentSeries = this.value; render(); });
