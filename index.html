@@ -26,12 +26,12 @@
   .stat{background:var(--accent); border-radius:10px; padding:10px 4px; text-align:center;}
   .stat .num{font-size:20px; font-weight:700; color:var(--green-dark);}
   .stat .lbl{font-size:11px; color:var(--muted); margin-top:2px;}
-  .chart{display:flex; align-items:flex-end; gap:6px; height:110px; padding-top:6px;}
+  .chart{display:flex; align-items:flex-end; gap:4px; height:110px; padding-top:6px;}
   .bar-wrap{flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; min-width:0;}
   .bar{width:70%; max-width:26px; background:var(--green); border-radius:4px 4px 0 0;}
   .bar.win{background:#1565c0;}
   .bar.lose{background:#c62828;}
-  .bar-lbl{font-size:10px; color:var(--muted); white-space:nowrap;}
+  .bar-lbl{font-size:9px; color:var(--muted); white-space:nowrap;}
   .bar-val{font-size:11px; font-weight:600;}
   label{display:block; font-size:12px; color:var(--muted); margin:10px 0 4px;}
   input,textarea{width:100%; font-size:16px; padding:10px; border:1px solid var(--line); border-radius:10px; background:#fff; color:var(--text);}
@@ -631,6 +631,11 @@
   function yen(n){ return n == null ? "–" : String(n); }
   function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
   function total(r){ var t = 0, has = false; if(r.out){ t += r.out; has = true; } if(r.inn){ t += r.inn; has = true; } return has ? t : null; }
+  function fmtDateShort(d){
+    if(!d) return "";
+    var p = d.split("-"); if(p.length !== 3) return d;
+    return Number(p[1]) + "/" + Number(p[2]);
+  }
   function fmtDate(d){
     if(!d) return "";
     var p = d.split("-"); if(p.length !== 3) return d;
@@ -1018,7 +1023,7 @@
         var cls = "";
         if(res === "win") cls = " win";
         else if(res === "lose") cls = " lose";
-        return '<div class="bar-wrap"><div class="bar-val">' + t + '</div><div class="bar' + cls + '" style="height:' + h + 'px"></div><div class="bar-lbl">' + esc(fmtDate(r.date)) + '</div></div>';
+        return '<div class="bar-wrap"><div class="bar-val">' + t + '</div><div class="bar' + cls + '" style="height:' + h + 'px"></div><div class="bar-lbl">' + esc(fmtDateShort(r.date)) + '</div></div>';
       }).join("");
       var scope = (currentCourse === "all" ? "" : currentCourse + "／") + (currentYear === "all" ? "" : currentYear + "年／") + (currentSeries === "all" ? "" : seriesLabel(currentSeries));
       document.getElementById("chart-note").textContent = (scope ? scope + "の" : "") + "直近" + recent.length + "ラウンドのスコア推移（青＝勝ち・赤＝負け）";
