@@ -50,13 +50,13 @@
   .empty{color:var(--muted); font-size:13px; text-align:center; padding:14px 0;}
   .btn-row{display:flex; gap:8px; flex-wrap:wrap;}
   .note{font-size:11px; color:var(--muted); line-height:1.6;}
-  .tabs{display:flex; gap:8px; margin-bottom:14px;}
-  .tab{flex:1; background:#fff; border:1px solid var(--line); color:var(--muted); font-weight:700; padding:11px;}
-  .tab.on{background:var(--green); border-color:var(--green); color:#fff;}
+  .tabs{display:flex; gap:8px; margin-top:10px;}
+  .tab{flex:1; background:rgba(255,255,255,.18); border:1px solid rgba(255,255,255,.55); color:#fff; font-weight:700; padding:9px; border-radius:9px; cursor:pointer;}
+  .tab.on{background:#fff; border-color:#fff;}
   header.p-shingo{background:linear-gradient(135deg,#f69c1f,#dd7f00);}
   header.p-takuro{background:linear-gradient(135deg,#43b7ea,#1d8ac6);}
-  #tab-umemura.on{background:#ed8a00; border-color:#ed8a00;}
-  #tab-takuro.on{background:#1d9bd8; border-color:#1d9bd8;}
+  #tab-umemura.on{color:#dd7f00;}
+  #tab-takuro.on{color:#1d8ac6;}
   .seg{display:flex; gap:8px;}
   .seg button{flex:1; background:#fff; border:1px solid var(--line); color:var(--muted); font-size:14px; padding:10px;}
   .seg button.on{background:var(--accent); border-color:var(--green); color:var(--green-dark); font-weight:700;}
@@ -82,6 +82,10 @@
     <h1>our stats</h1>
     <button id="reload-btn" type="button">↻ 更新</button>
   </div>
+  <div class="tabs">
+    <button class="tab on" id="tab-umemura">Shingo</button>
+    <button class="tab" id="tab-takuro">Takuro</button>
+  </div>
   <div class="sel-row">
     <select id="year-sel" class="hdr-sel" aria-label="表示する年"></select>
     <select id="course-sel" class="hdr-sel" aria-label="表示するコース"></select>
@@ -90,10 +94,6 @@
   <p style="margin:6px 2px 0; font-size:11px; opacity:.8;">※ オープン戦を選ばない限り、集計はオープン戦を除きます</p>
 </header>
 <main>
-  <div class="tabs">
-    <button class="tab on" id="tab-umemura">Shingo</button>
-    <button class="tab" id="tab-takuro">Takuro</button>
-  </div>
   <section class="card">
     <h2 id="series-title">現在のseries</h2>
     <table class="cmp">
