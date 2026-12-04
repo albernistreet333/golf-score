@@ -601,8 +601,11 @@
     if(r.holes) r.holes.forEach(function(h){ var d = h.s - h.par; if(d <= -1) b++; else if(d === 0) p++; });
     return { b: b, p: p };
   }
+  var RESULT_OVERRIDES = { "2020-04-19|ヤシロカントリークラブ": "takuro" };
   function matchResult(mine, opp){
     if(!opp) return null;
+    var ov = RESULT_OVERRIDES[mine.date + "|" + mine.course];
+    if(ov) return ov === mine.player ? "win" : "lose";
     var mt = total(mine), ot = total(opp);
     if(mt == null || ot == null) return null;
     if(mt < ot) return "win";
