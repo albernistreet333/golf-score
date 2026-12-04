@@ -732,8 +732,8 @@
     if(text.length > 150) text = text.slice(0, 150);
     return text;
   }
-  function traitProfile(pid){
-    var all = rounds.filter(function(r){ return r.player === pid && inYear(r) && inCourse(r); });
+  function traitProfile(pid, unfiltered){
+    var all = rounds.filter(function(r){ return r.player === pid && (unfiltered || (inYear(r) && inCourse(r))); });
     function avgOf(a){ return a.reduce(function(x,y){ return x+y; },0)/a.length; }
     var rel = all.map(function(r){ var t = total(r); return t == null ? null : { rel: t - parSum(r), traits: COURSE_INFO[r.course] || [] }; }).filter(function(x){ return x; });
     var prof = {};
@@ -775,7 +775,7 @@
     { name: "姫路シーサイドゴルフコース", traits: ["flat","water","dogleg","short"] }
   ];
   function matchCourses(pid){
-    var prof = traitProfile(pid);
+    var prof = traitProfile(pid, true);
     var scored = [];
     HYOGO_MATCH.forEach(function(c){
       var sum = 0, cnt = 0;
