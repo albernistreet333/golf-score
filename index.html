@@ -685,7 +685,7 @@
         (res === "lose" ? "<b>" + ts + "</b>" : ts) + "</td><td>" + mark + "</td></tr>";
     }).join("");
     var decided = (w >= 4 || l >= 4);
-    var champ = decided ? "・王者 " + (w >= 4 ? "しんご" : "たくろー") : "";
+    var champ = decided ? "・champion " + (w >= 4 ? "しんご" : "たくろー") : "";
     var label = (target === String(maxS) && !decided) ? "現在のseries：" + seriesLabel(target) : seriesLabel(target);
     document.getElementById("series-title").textContent = label + "（" + w + "勝" + l + "敗" + champ + "）";
     document.getElementById("series-list").innerHTML = rows;
