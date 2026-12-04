@@ -123,6 +123,15 @@
   </section>
 
   <section class="card">
+    <h2>対戦一覧</h2>
+    <table class="cmp">
+      <tr><th>日付</th><th>コース</th><th>しんご</th><th>たくろー</th><th>勝者</th></tr>
+      <tbody id="match-list"></tbody>
+    </table>
+    <p class="note">シリーズ戦を古い順に並べています。オープン戦は最下部にまとめています。</p>
+  </section>
+
+  <section class="card">
     <h2>ラウンド登録</h2>
     <label>プレイヤー</label>
     <div class="seg">
@@ -641,6 +650,31 @@
     if(r.holes) r.holes.forEach(function(h){ var d = h.s - h.par; if(d <= -1) b++; else if(d === 0) p++; });
     return { b: b, p: p };
   }
+  var OPEN_MATCHES = {
+    "2021-08-08|神戸パインウッズ": true,
+    "2021-09-26|タカガワオーセントゴルフ倶楽部": true
+  };
+  function renderMatches(){
+    var byKey = {};
+    rounds.forEach(function(r){ (byKey[r.date + "|" + r.course] = byKey[r.date + "|" + r.course] || {})[r.player] = r; });
+    var keys = Object.keys(byKey).filter(function(k){ return byKey[k].umemura && byKey[k].takuro; }).sort();
+    function row(k){
+      var u = byKey[k].umemura, t = byKey[k].takuro, res = matchResult(u, t);
+      var d = u.date.split("-");
+      var winner = res === "win" ? "しんご" : (res === "lose" ? "たくろー" : "引分");
+      var us = total(u), ts = total(t);
+      return "<tr><td>" + d[0] + "/" + Number(d[1]) + "/" + Number(d[2]) + "</td><td>" + u.course + "</td><td>" +
+        (res === "win" ? "<b>" + us + "</b>" : us) + "</td><td>" +
+        (res === "lose" ? "<b>" + ts + "</b>" : ts) + "</td><td>" + winner + "</td></tr>";
+    }
+    var main = keys.filter(function(k){ return !OPEN_MATCHES[k]; });
+    var open = keys.filter(function(k){ return OPEN_MATCHES[k]; });
+    var html = main.map(row).join("");
+    if (open.length){
+      html += '<tr><td colspan="5" style="background:#eef3ee;font-weight:700;">オープン戦</td></tr>' + open.map(row).join("");
+    }
+    document.getElementById("match-list").innerHTML = html;
+  }
   var RESULT_OVERRIDES = { "2020-04-19|ヤシロカントリークラブ": "takuro" };
   function matchResult(mine, opp){
     if(!opp) return null;
@@ -887,6 +921,7 @@
     document.getElementById("cmp-tpl-t").textContent = ht.tpl;
     document.getElementById("tend-cur").textContent = tendencyText(currentPlayer);
     document.getElementById("tend-match").innerHTML = matchHtml(currentPlayer);
+    renderMatches();
     var sorted = rounds.filter(function(r){ return r.player === currentPlayer && inYear(r) && inCourse(r); }).sort(function(a,b){ return a.date < b.date ? 1 : (a.date > b.date ? -1 : 0); });
     // サマリー
     var totals = sorted.map(total).filter(function(x){ return x != null; });
