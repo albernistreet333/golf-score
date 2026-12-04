@@ -101,7 +101,7 @@
     <div class="chart" id="chart"></div>
     <p class="note" id="chart-note"></p>
     <div class="tend">
-      <div class="tend-item"><b>直近5試合の傾向</b>：<span id="tend-cur">–</span></div>
+      <div class="tend-item"><b>直近5試合の傾向</b>：<span id="tend-cur">–</span><div id="tend-match" style="margin-top:8px;"></div></div>
     </div>
     <p class="note">直近5試合のスコアと、登録済みラウンド全体でのコースの特徴（公式情報）との相性から自動で集計しています。ラウンドが増えると自動で更新されます。</p>
   </section>
@@ -674,31 +674,15 @@
     var head = [], core = [], mid = [], tail = [];
     if(ts.length) head.push("直近" + n + "試合の平均スコアは" + avgOf(ts).toFixed(1) + "。");
     // コース特徴との相性（登録済み全ラウンドで、パー比のスコアを特徴あり/なしで比較）
-    var rel = all.map(function(r){ var t = total(r); return t == null ? null : { rel: t - parSum(r), traits: COURSE_INFO[r.course] || [], course: r.course }; }).filter(function(x){ return x; });
-    if(rel.length >= 6){
-      var best = null, worst = null;
-      Object.keys(TRAIT_LABEL).forEach(function(k){
-        var withT = rel.filter(function(x){ return x.traits.indexOf(k) >= 0; });
-        var withoutT = rel.filter(function(x){ return x.traits.indexOf(k) < 0; });
-        if(withT.length >= 3 && withoutT.length >= 3){
-          var diff = avgOf(withT.map(function(x){ return x.rel; })) - avgOf(withoutT.map(function(x){ return x.rel; }));
-          if(diff <= -2.5 && (!best || diff < best.diff)) best = { k: k, diff: diff };
-          if(diff >= 3 && (!worst || diff > worst.diff)) worst = { k: k, diff: diff };
-        }
-      });
-      if(best) head.push("長所は" + TRAIT_GOOD[best.k] + "点。");
-      if(worst) head.push("短所は" + TRAIT_BAD[worst.k] + "点。");
-    }
-    // 得意そうなコース（登録済み全ラウンドのパー比スコアが最も良いコース）
-    var fave = "";
-    if(rel.length){
-      var overallRel = avgOf(rel.map(function(x){ return x.rel; }));
-      var byC = {};
-      rel.forEach(function(x){ (byC[x.course] = byC[x.course] || []).push(x.rel); });
-      var bestC = null, bestV = null;
-      Object.keys(byC).forEach(function(c){ var v = avgOf(byC[c]); if(bestV === null || v < bestV){ bestV = v; bestC = c; } });
-      if(bestC && overallRel - bestV >= 4) fave = "得意そうなのは" + bestC + "。";
-    }
+    var prof = traitProfile(pid);
+    var best = null, worst = null;
+    Object.keys(prof).forEach(function(k){
+      var diff = prof[k];
+      if(diff <= -2.5 && (!best || diff < best.diff)) best = { k: k, diff: diff };
+      if(diff >= 3 && (!worst || diff > worst.diff)) worst = { k: k, diff: diff };
+    });
+    if(best) head.push("長所は" + TRAIT_GOOD[best.k] + "点。");
+    if(worst) head.push("短所は" + TRAIT_BAD[worst.k] + "点。");
     if(ts.length >= 4){
       var d = (ts[0] + ts[1]) / 2 - avgOf(ts.slice(2));
       if(d <= -2) mid.push("最近の試合ほどスコアが良くなっていて上向き。");
@@ -744,10 +728,67 @@
     }
     var parts = head.concat(core, mid, tail);
     var text = parts.join("");
-    while(parts.length > 1 && (text + fave).length > 150){ parts.pop(); text = parts.join(""); }
-    text += fave;
+    while(parts.length > 1 && text.length > 150){ parts.pop(); text = parts.join(""); }
     if(text.length > 150) text = text.slice(0, 150);
     return text;
+  }
+  function traitProfile(pid){
+    var all = rounds.filter(function(r){ return r.player === pid && inYear(r) && inCourse(r); });
+    function avgOf(a){ return a.reduce(function(x,y){ return x+y; },0)/a.length; }
+    var rel = all.map(function(r){ var t = total(r); return t == null ? null : { rel: t - parSum(r), traits: COURSE_INFO[r.course] || [] }; }).filter(function(x){ return x; });
+    var prof = {};
+    if(rel.length >= 6){
+      Object.keys(TRAIT_LABEL).forEach(function(k){
+        var withT = rel.filter(function(x){ return x.traits.indexOf(k) >= 0; });
+        var withoutT = rel.filter(function(x){ return x.traits.indexOf(k) < 0; });
+        if(withT.length >= 3 && withoutT.length >= 3){
+          prof[k] = avgOf(withT.map(function(x){ return x.rel; })) - avgOf(withoutT.map(function(x){ return x.rel; }));
+        }
+      });
+    }
+    return prof;
+  }
+  var HYOGO_MATCH = [
+    { name: "六甲国際ゴルフ倶楽部 東コース", traits: ["long","wide","bunker"] },
+    { name: "廣野ゴルフ倶楽部", traits: ["long","bunker","woods"] },
+    { name: "鳴尾ゴルフ倶楽部", traits: ["short","narrow","woods"] },
+    { name: "よみうりカントリークラブ", traits: ["wide","updown","woods","blind"] },
+    { name: "ABCゴルフ倶楽部", traits: ["wide","flat","water","bunker"] },
+    { name: "ゴールデンバレーゴルフ倶楽部", traits: ["water","flat","green"] },
+    { name: "東条パインバレーゴルフクラブ", traits: ["wide","woods","flat"] },
+    { name: "チェリーヒルズゴルフクラブ", traits: ["flat","wide","water","bunker"] },
+    { name: "三甲ゴルフ倶楽部 ジャパンコース", traits: ["bunker","water"] },
+    { name: "三木ゴルフ倶楽部", traits: ["long","wide","flat","bunker"] },
+    { name: "花屋敷ゴルフ倶楽部 ひろのコース", traits: ["wide","water","bunker","flat"] },
+    { name: "六甲カントリー倶楽部", traits: ["long","wide","flat"] },
+    { name: "関西ゴルフ倶楽部", traits: ["water","flat","woods"] },
+    { name: "オリエンタルゴルフ倶楽部", traits: ["short","woods","green"] },
+    { name: "マスターズゴルフ倶楽部", traits: ["long","wide","flat","green"] },
+    { name: "太平洋クラブ六甲コース", traits: ["long","wide","flat","green"] },
+    { name: "宝塚ゴルフ倶楽部", traits: ["flat","wide","green"] },
+    { name: "芦屋カンツリー倶楽部", traits: ["short","narrow"] },
+    { name: "洲本ゴルフ倶楽部", traits: ["wide","flat","woods","dogleg"] },
+    { name: "淡路カントリー倶楽部", traits: ["wide","updown"] },
+    { name: "西脇カントリークラブ", traits: ["long","wide","flat"] },
+    { name: "美奈木ゴルフ倶楽部", traits: ["flat","narrow","green"] },
+    { name: "加古川ゴルフ倶楽部", traits: ["wide","woods","green","long"] },
+    { name: "姫路シーサイドゴルフコース", traits: ["flat","water","dogleg","short"] }
+  ];
+  function matchCourses(pid){
+    var prof = traitProfile(pid);
+    var scored = [];
+    HYOGO_MATCH.forEach(function(c){
+      var sum = 0, cnt = 0;
+      c.traits.forEach(function(k){ if(prof[k] != null){ sum += -prof[k]; cnt++; } });
+      if(cnt >= 2) scored.push({ name: c.name, score: sum / cnt });
+    });
+    scored.sort(function(a,b){ return b.score - a.score; });
+    return scored.slice(0, 3);
+  }
+  function matchHtml(pid){
+    var m = matchCourses(pid);
+    if(!m.length) return "";
+    return "<b>✨相性良さそうなコース3選✨</b><br>" + m.map(function(c, i){ return (i + 1) + ". " + c.name; }).join("<br>");
   }
   function detailHtml(r){
     if(!r.holes || !r.holes.length) return "";
@@ -799,6 +840,7 @@
     document.getElementById("cmp-tpl-u").textContent = hu.tpl;
     document.getElementById("cmp-tpl-t").textContent = ht.tpl;
     document.getElementById("tend-cur").textContent = tendencyText(currentPlayer);
+    document.getElementById("tend-match").innerHTML = matchHtml(currentPlayer);
     var sorted = rounds.filter(function(r){ return r.player === currentPlayer && inYear(r) && inCourse(r); }).sort(function(a,b){ return a.date < b.date ? 1 : (a.date > b.date ? -1 : 0); });
     // サマリー
     var totals = sorted.map(total).filter(function(x){ return x != null; });
