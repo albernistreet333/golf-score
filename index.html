@@ -133,6 +133,21 @@
     </table>
   </section>
 
+  <section class="card">
+    <h2>レコード集</h2>
+    <table class="cmp">
+      <tr><th></th><th>Shingo</th><th>Takuro</th></tr>
+      <tr><td>ベストスコア</td><td id="rec-best-u">–</td><td id="rec-best-t">–</td></tr>
+      <tr><td>ワーストスコア</td><td id="rec-worst-u">–</td><td id="rec-worst-t">–</td></tr>
+      <tr><td>最少パット</td><td id="rec-minp-u">–</td><td id="rec-minp-t">–</td></tr>
+      <tr><td>最多パット</td><td id="rec-maxp-u">–</td><td id="rec-maxp-t">–</td></tr>
+      <tr><td>最多バーディー（1試合）</td><td id="rec-bird-u">–</td><td id="rec-bird-t">–</td></tr>
+      <tr><td>通算勝利</td><td id="rec-win-u">–</td><td id="rec-win-t">–</td></tr>
+    </table>
+    <div id="rec-h2h" style="margin-top:10px; font-size:13px; line-height:1.9;"></div>
+    <p class="note">全期間（オープン戦を含む）の記録です。</p>
+  </section>
+
 
 
   <section class="card">
@@ -647,6 +662,48 @@
   }
   function ord(n){ return n + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"); }
   function seriesLabel(v){ return v === "open" ? "オープン戦" : ord(Number(v)) + " series"; }
+  function recNote(r){ var d = r.date.split("-"); return '<div style="font-size:11px; color:var(--muted);">' + d[0] + "/" + Number(d[1]) + "/" + Number(d[2]) + " " + esc(r.course) + "</div>"; }
+  function renderRecords(){
+    function pick(pid, fn, mode){
+      var br = null, bv = null;
+      rounds.forEach(function(r){
+        if (r.player !== pid) return;
+        var v = fn(r); if (v == null) return;
+        if (bv === null || (mode === "min" ? v < bv : v > bv)){ bv = v; br = r; }
+      });
+      return br ? { r: br, v: bv } : null;
+    }
+    function set(id, rec, suffix){
+      document.getElementById(id).innerHTML = rec ? "<b>" + rec.v + (suffix || "") + "</b>" + recNote(rec.r) : "–";
+    }
+    set("rec-best-u", pick("umemura", total, "min")); set("rec-best-t", pick("takuro", total, "min"));
+    set("rec-worst-u", pick("umemura", total, "max")); set("rec-worst-t", pick("takuro", total, "max"));
+    set("rec-minp-u", pick("umemura", function(r){ return r.putts; }, "min")); set("rec-minp-t", pick("takuro", function(r){ return r.putts; }, "min"));
+    set("rec-maxp-u", pick("umemura", function(r){ return r.putts; }, "max")); set("rec-maxp-t", pick("takuro", function(r){ return r.putts; }, "max"));
+    set("rec-bird-u", pick("umemura", function(r){ return r.holes && r.holes.length ? holeCounts(r).b : null; }, "max"), "個");
+    set("rec-bird-t", pick("takuro", function(r){ return r.holes && r.holes.length ? holeCounts(r).b : null; }, "max"), "個");
+    var byKey = {};
+    rounds.forEach(function(r){ (byKey[r.date + "|" + r.course] = byKey[r.date + "|" + r.course] || {})[r.player] = r; });
+    var keys = Object.keys(byKey).filter(function(k){ return byKey[k].umemura && byKey[k].takuro; }).sort();
+    var wu = 0, wt = 0, bestMargin = null, su = 0, st = 0, maxSu = 0, maxSt = 0;
+    keys.forEach(function(k){
+      var u = byKey[k].umemura, t = byKey[k].takuro, res = matchResult(u, t);
+      if (res === "win"){ wu++; su++; st = 0; } else if (res === "lose"){ wt++; st++; su = 0; } else { su = 0; st = 0; }
+      if (su > maxSu) maxSu = su;
+      if (st > maxSt) maxSt = st;
+      var m = Math.abs(total(u) - total(t));
+      if (!bestMargin || m > bestMargin.m) bestMargin = { m: m, u: u, t: t, res: res };
+    });
+    document.getElementById("rec-win-u").innerHTML = "<b>" + wu + "勝</b>";
+    document.getElementById("rec-win-t").innerHTML = "<b>" + wt + "勝</b>";
+    var lines = "";
+    if (bestMargin){
+      var d = bestMargin.u.date.split("-");
+      lines += "<div>最大の大差：<b>" + bestMargin.m + "打差</b>（" + d[0] + "/" + Number(d[1]) + "/" + Number(d[2]) + " " + esc(bestMargin.u.course) + "、" + total(bestMargin.u) + "-" + total(bestMargin.t) + "で" + (bestMargin.res === "win" ? "しんご" : "たくろー") + "の勝ち）</div>";
+    }
+    lines += "<div>最大連勝：しんご <b>" + maxSu + "連勝</b>／たくろー <b>" + maxSt + "連勝</b></div>";
+    document.getElementById("rec-h2h").innerHTML = lines;
+  }
   function renderSeriesBoard(){
     var maxS = computeSeries();
     var target = (currentSeries !== "all" && currentSeries !== "open") ? currentSeries : String(maxS);
@@ -949,6 +1006,7 @@
     setupCourses();
     setupSeries();
     renderSeriesBoard();
+    renderRecords();
     document.querySelector("header").className = currentPlayer === "takuro" ? "p-takuro" : "p-shingo";
     document.getElementById("tab-umemura").className = "tab" + (currentPlayer === "umemura" ? " on" : "");
     document.getElementById("tab-takuro").className = "tab" + (currentPlayer === "takuro" ? " on" : "");
