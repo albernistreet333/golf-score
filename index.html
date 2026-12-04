@@ -92,6 +92,14 @@
     <button class="tab" id="tab-takuro">たくろー</button>
   </div>
   <section class="card">
+    <h2 id="series-title">現在のseries</h2>
+    <table class="cmp">
+      <tr><th>日付</th><th>コース</th><th>しんご</th><th>たくろー</th><th>結果</th></tr>
+      <tbody id="series-list"></tbody>
+    </table>
+  </section>
+
+  <section class="card">
     <h2>成績サマリー（<span id="sum-name">梅村</span>）</h2>
     <div class="stats">
       <div class="stat"><div class="num" id="st-count">–</div><div class="lbl">ラウンド数</div></div>
@@ -654,6 +662,29 @@
   }
   function ord(n){ return n + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"); }
   function seriesLabel(v){ return v === "open" ? "オープン戦" : ord(Number(v)) + " series"; }
+  function renderSeriesBoard(){
+    var maxS = computeSeries();
+    var target = (currentSeries !== "all" && currentSeries !== "open") ? currentSeries : String(maxS);
+    var byKey = {};
+    rounds.forEach(function(r){ (byKey[r.date + "|" + r.course] = byKey[r.date + "|" + r.course] || {})[r.player] = r; });
+    var keys = Object.keys(byKey).filter(function(k){ return SERIES_MAP[k] === target && byKey[k].umemura && byKey[k].takuro; }).sort();
+    var w = 0, l = 0;
+    var rows = keys.map(function(k){
+      var u = byKey[k].umemura, t = byKey[k].takuro, res = matchResult(u, t);
+      if (res === "win") w++; else if (res === "lose") l++;
+      var d = u.date.split("-");
+      var us = total(u), ts = total(t);
+      var mark = res === "win" ? "○" : (res === "lose" ? "●" : "△");
+      return "<tr><td>" + Number(d[1]) + "/" + Number(d[2]) + "</td><td>" + esc(u.course) + "</td><td>" +
+        (res === "win" ? "<b>" + us + "</b>" : us) + "</td><td>" +
+        (res === "lose" ? "<b>" + ts + "</b>" : ts) + "</td><td>" + mark + "</td></tr>";
+    }).join("");
+    var decided = (w >= 4 || l >= 4);
+    var champ = decided ? "・王者 " + (w >= 4 ? "しんご" : "たくろー") : "";
+    var label = (target === String(maxS) && !decided) ? "現在のseries：" + seriesLabel(target) : seriesLabel(target);
+    document.getElementById("series-title").textContent = label + "（" + w + "勝" + l + "敗" + champ + "）";
+    document.getElementById("series-list").innerHTML = rows;
+  }
   function inSeries(r){ return currentSeries === "all" || SERIES_MAP[r.date + "|" + r.course] === currentSeries; }
   function setupSeries(){
     var maxS = computeSeries();
@@ -930,6 +961,7 @@
     setupYears();
     setupCourses();
     setupSeries();
+    renderSeriesBoard();
     document.getElementById("tab-umemura").className = "tab" + (currentPlayer === "umemura" ? " on" : "");
     document.getElementById("tab-takuro").className = "tab" + (currentPlayer === "takuro" ? " on" : "");
     document.getElementById("sum-name").textContent = NAMES[currentPlayer];
