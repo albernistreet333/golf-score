@@ -993,18 +993,27 @@
   }
   function detailHtml(r){
     if(!r.holes || !r.holes.length) return "";
+    function mark(h){
+      var d = h.s - h.par;
+      if(d <= -2) return "◎";
+      if(d === -1) return "○";
+      if(d === 0) return "−";
+      if(d === 1) return "△";
+      if(d === 2) return "□";
+      return "×";
+    }
     function row(h){
       var cls = h.s > h.par ? "over" : (h.s < h.par ? "under" : "");
-      return "<tr><td>" + h.no + "</td><td>" + h.par + "</td><td class=\"" + cls + "\">" + h.s + "</td><td>" + (h.p == null ? "–" : h.p) + "</td></tr>";
+      return "<tr><td>" + h.no + "</td><td>" + h.par + "</td><td class=\"" + cls + "\">" + h.s + "</td><td class=\"" + cls + "\">" + mark(h) + "</td><td>" + (h.p == null ? "–" : h.p) + "</td></tr>";
     }
     function sub(label, hs){
       var par = 0, s = 0, p = 0, hasP = false;
       hs.forEach(function(h){ par += h.par; s += h.s; if(h.p != null){ p += h.p; hasP = true; } });
-      return "<tr class=\"sub\"><td>" + label + "</td><td>" + par + "</td><td>" + s + "</td><td>" + (hasP ? p : "–") + "</td></tr>";
+      return "<tr class=\"sub\"><td>" + label + "</td><td>" + par + "</td><td>" + s + "</td><td></td><td>" + (hasP ? p : "–") + "</td></tr>";
     }
     var out = r.holes.filter(function(h){ return h.no <= 9; });
     var inn = r.holes.filter(function(h){ return h.no > 9; });
-    var html = "<table class=\"score-table\"><tr><th>No</th><th>Par</th><th>打数</th><th>パット</th></tr>";
+    var html = "<table class=\"score-table\"><tr><th>No</th><th>Par</th><th>打数</th><th></th><th>パット</th></tr>";
     html += out.map(row).join("");
     if(out.length) html += sub("OUT", out);
     html += inn.map(row).join("");
