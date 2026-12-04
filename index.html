@@ -87,6 +87,7 @@
     <select id="course-sel" class="hdr-sel" aria-label="表示するコース"></select>
     <select id="series-sel" class="hdr-sel" aria-label="表示するシリーズ"></select>
   </div>
+  <p style="margin:6px 2px 0; font-size:11px; opacity:.8;">※ オープン戦を選ばない限り、集計はオープン戦を除きます</p>
 </header>
 <main>
   <div class="tabs">
@@ -730,7 +731,11 @@
     document.getElementById("series-title").textContent = label + "（" + w + "勝" + l + "敗" + champ + "）";
     document.getElementById("series-list").innerHTML = rows;
   }
-  function inSeries(r){ return currentSeries === "all" || SERIES_MAP[r.date + "|" + r.course] === currentSeries; }
+  function inSeries(r){
+    var s = SERIES_MAP[r.date + "|" + r.course];
+    if (currentSeries === "all") return s !== "open";
+    return s === currentSeries;
+  }
   function setupSeries(){
     var maxS = computeSeries();
     var sel = document.getElementById("series-sel");
