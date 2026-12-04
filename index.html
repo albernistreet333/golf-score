@@ -637,7 +637,7 @@
     var p = d.split("-"); if(p.length !== 3) return d;
     var dt = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
     var w = ["日","月","火","水","木","金","土"][dt.getDay()];
-    return Number(p[1]) + "/" + Number(p[2]) + "（" + w + "）";
+    return p[0] + "/" + Number(p[1]) + "/" + Number(p[2]) + "（" + w + "）";
   }
   function inYear(r){ return currentYear === "all" || (r.date && r.date.slice(0,4) === currentYear); }
   function inCourse(r){ return currentCourse === "all" || r.course === currentCourse; }
