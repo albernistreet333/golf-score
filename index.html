@@ -53,6 +53,10 @@
   .tabs{display:flex; gap:8px; margin-bottom:14px;}
   .tab{flex:1; background:#fff; border:1px solid var(--line); color:var(--muted); font-weight:700; padding:11px;}
   .tab.on{background:var(--green); border-color:var(--green); color:#fff;}
+  header.p-shingo{background:linear-gradient(135deg,#f69c1f,#dd7f00);}
+  header.p-takuro{background:linear-gradient(135deg,#43b7ea,#1d8ac6);}
+  #tab-umemura.on{background:#ed8a00; border-color:#ed8a00;}
+  #tab-takuro.on{background:#1d9bd8; border-color:#1d9bd8;}
   .seg{display:flex; gap:8px;}
   .seg button{flex:1; background:#fff; border:1px solid var(--line); color:var(--muted); font-size:14px; padding:10px;}
   .seg button.on{background:var(--accent); border-color:var(--green); color:var(--green-dark); font-weight:700;}
@@ -967,6 +971,7 @@
     setupCourses();
     setupSeries();
     renderSeriesBoard();
+    document.querySelector("header").className = currentPlayer === "takuro" ? "p-takuro" : "p-shingo";
     document.getElementById("tab-umemura").className = "tab" + (currentPlayer === "umemura" ? " on" : "");
     document.getElementById("tab-takuro").className = "tab" + (currentPlayer === "takuro" ? " on" : "");
     document.getElementById("sum-name").textContent = NAMES[currentPlayer];
