@@ -1011,17 +1011,27 @@ var HYOGO_MATCH = [
       if(cnt >= 2) scored.push({ name: c.name, score: sum / cnt });
     });
     scored.sort(function(a,b){ return b.score - a.score; });
-    return scored.slice(0, 3);
+    return scored;
   }
   function matchHtml(pid){
-    var top = matchCourses(pid);
-    if(!top.length) return "";
-    function played(c){
-      var names = [c.name]; if(c.alias) names.push(c.alias);
-      var ds = rounds.filter(function(r){ return r.player === pid && names.indexOf(r.course) >= 0; }).map(function(r){ return r.date; }).sort();
-      return ds.length ? ds[ds.length - 1].replace(/-/g, ",") : "未";
+    var ranked = matchCourses(pid);
+    if(!ranked.length) return "";
+    function lastDate(name){
+      var ds = rounds.filter(function(r){ return r.player === pid && r.course === name; }).map(function(r){ return r.date; }).sort();
+      return ds.length ? ds[ds.length - 1].replace(/-/g, ",") : null;
     }
-    return "<b>✨相性良さそうなコース3選✨</b><br>" + top.map(function(x, i){ return (i + 1) + ". " + esc(x.name) + "（" + played(x) + "）"; }).join("<br>");
+    var playedList = [], newList = [];
+    ranked.forEach(function(x){
+      var d = lastDate(x.name);
+      if(d) playedList.push({ name: x.name, d: d }); else newList.push({ name: x.name });
+    });
+    function lines(list, suffix){
+      return list.slice(0, 3).map(function(x, i){ return (i + 1) + ". " + esc(x.name) + "（" + suffix(x) + "）"; }).join("<br>");
+    }
+    var html = "<b>✨相性良さそうなコース3選✨</b>";
+    if(playedList.length) html += "<br>【経験あり】<br>" + lines(playedList, function(x){ return x.d; });
+    if(newList.length) html += "<br>【未経験】<br>" + lines(newList, function(){ return "未"; });
+    return html;
   }
   function detailHtml(r){
     if(!r.holes || !r.holes.length) return "";
