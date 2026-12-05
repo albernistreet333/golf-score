@@ -176,6 +176,15 @@
     <div id="stg-detail" style="margin-top:12px; font-size:13px; line-height:1.9;"></div>
     <p class="note">シリーズ戦（オープン戦を除く全期間）の対戦データから自動で集計しています。試合が増えると自動で更新されます。</p>
   </section>
+
+  <section class="card" id="traits">
+    <h2>それぞれの特徴</h2>
+    <div style="font-size:14px; line-height:1.9;">
+      <div><b>Shingo</b>：<span id="trait-umemura">–</span></div>
+      <div style="margin-top:10px;"><b>Takuro</b>：<span id="trait-takuro">–</span></div>
+    </div>
+    <p class="note">シリーズ戦（オープン戦を除く全期間）のデータから自動で集計しています。試合が増えると自動で更新されます。</p>
+  </section>
 </main>
 <script>
 (function(){
@@ -834,6 +843,74 @@
     lines.push("勝った試合の平均像：スコア " + f1(av(W, function(m){ return m.fm.tot; })) + "・パット " + f1(av(W, function(m){ return m.fm.putts; })) + "・バーディ " + f1(av(W, function(m){ return m.fm.b; })) + "個・トリプル以上 " + f1(av(W, function(m){ return m.fm.tpl; })) + "個");
     dtEl.innerHTML = "<b>詳細データ</b><br>" + lines.join("<br>");
   }
+  function traitSummary(pid){
+    var rs = rounds.filter(function(r){ return r.player === pid && r.holes && r.holes.length === 18 && !OPEN_MATCHES[r.date + "|" + r.course]; });
+    if(rs.length < 10) return "データがまだ少ないです。";
+    function av(a){ return a.length ? a.reduce(function(x, y){ return x + y; }, 0) / a.length : 0; }
+    function corr(xs, ys){
+      var mx = av(xs), my = av(ys), num = 0, dx = 0, dy = 0;
+      xs.forEach(function(x, i){ num += (x - mx) * (ys[i] - my); dx += (x - mx) * (x - mx); dy += (ys[i] - my) * (ys[i] - my); });
+      return (dx && dy) ? num / Math.sqrt(dx * dy) : 0;
+    }
+    function segOver(r, a, b){ return r.holes.filter(function(h){ return h.no >= a && h.no <= b; }).reduce(function(x, h){ return x + (h.s - h.par); }, 0); }
+    function allOver(r){ return r.holes.reduce(function(x, h){ return x + (h.s - h.par); }, 0); }
+    var tot = rs.map(total);
+    var outO = rs.map(function(r){ return segOver(r, 1, 9); });
+    var inO = rs.map(function(r){ return segOver(r, 10, 18); });
+    var s = [];
+    var diff = av(inO) - av(outO);
+    if(diff >= 0.8) s.push("前半型。後半にかけて少しずつスコアを落としていく");
+    else if(diff <= -0.8) s.push("後半型。スロースタートで、尻上がりに良くなっていく");
+    else s.push("前半・後半で大きな差はない");
+    var segDefs = [[1, 3, "入り3ホール"], [4, 6, "前半の中盤"], [7, 9, "前半の上がり"], [10, 12, "後半の入り"], [13, 15, "後半の中盤"], [16, 18, "上がり3ホール"]];
+    var segAvgs = segDefs.map(function(d){ return { label: d[2], v: av(rs.map(function(r){ return segOver(r, d[0], d[1]); })) }; });
+    var best = segAvgs.slice().sort(function(a, b){ return a.v - b.v; })[0];
+    var worst = segAvgs.slice().sort(function(a, b){ return b.v - a.v; })[0];
+    if(worst.v - best.v >= 0.4) s.push("一番良いのは" + best.label + "、一番崩れるのは" + worst.label);
+    var s13 = rs.map(function(r){ return segOver(r, 1, 3); });
+    var badStart = rs.filter(function(r, i){ return s13[i] >= 5; });
+    var okStart = rs.filter(function(r, i){ return s13[i] <= 4; });
+    if(badStart.length >= 5 && okStart.length >= 5){
+      var gap = av(badStart.map(total)) - av(okStart.map(total));
+      if(gap >= 4) s.push("入りの3ホールが崩れた日は最終スコアが大きく落ちる。入りの崩れが致命傷になりやすい");
+      else if(gap <= 2) s.push("入りの3ホールの出来は、その日の最終スコアにあまり影響しない");
+      else s.push("入りの3ホールが崩れると、その日は苦しくなりやすい");
+      if(badStart.length >= rs.length / 2) s.push("そもそも入りが悪い日が多い");
+    }
+    var over = rs.map(allOver);
+    var decided = "";
+    [3, 6, 9, 12, 15].forEach(function(k){
+      if(decided) return;
+      var cum = rs.map(function(r){ return segOver(r, 1, k); });
+      if(corr(cum, over) >= 0.8){
+        decided = k === 3 ? "入りの3ホールでほぼその日のスコアが見える" : k === 6 ? "6ホール終わる頃にはその日のスコアが見えてくる" : k === 9 ? "前半9ホールでほぼその日の姿が決まる" : k === 12 ? "後半に入ってからじゃないとその日の姿が見えない" : "終盤まで来るとその日のスコアはほぼ決まっている";
+      }
+    });
+    if(decided) s.push(decided);
+    var fb = corr(outO, inO);
+    if(fb >= 0.35) s.push("前半崩れると後半も引きずる傾向があり、立て直しは苦手");
+    else if(fb <= 0.1) s.push("前半の出来に後半はあまり引きずられない");
+    var s1012 = rs.map(function(r){ return segOver(r, 10, 12); });
+    var s1318 = rs.map(function(r){ return segOver(r, 13, 18); });
+    var ic = corr(s1012, s1318);
+    if(Math.abs(ic) <= 0.15) s.push("INのスタート（H10-12）が悪くても、その後は引きずらない");
+    else if(ic >= 0.35) s.push("INのスタートが悪いと、そのまま後半を崩しやすい");
+    var mean = av(tot);
+    var sd = Math.sqrt(av(tot.map(function(x){ return (x - mean) * (x - mean); })));
+    var oppPid = pid === "umemura" ? "takuro" : "umemura";
+    var ors = rounds.filter(function(r){ return r.player === oppPid && r.holes && r.holes.length === 18 && !OPEN_MATCHES[r.date + "|" + r.course]; });
+    if(ors.length >= 10){
+      var otot = ors.map(total), omean = av(otot);
+      var osd = Math.sqrt(av(otot.map(function(x){ return (x - omean) * (x - omean); })));
+      if(sd - osd >= 0.5) s.push("スコアのムラは相手より大きめ");
+      else if(osd - sd >= 0.5) s.push("スコアの安定感は相手より上");
+    }
+    return s.join("。") + "。";
+  }
+  function renderTraits(){
+    document.getElementById("trait-umemura").textContent = traitSummary("umemura");
+    document.getElementById("trait-takuro").textContent = traitSummary("takuro");
+  }
   function renderSeriesBoard(){
     var maxS = computeSeries();
     var target = (currentSeries !== "all" && currentSeries !== "open") ? currentSeries : String(maxS);
@@ -1196,6 +1273,7 @@ var HYOGO_MATCH = [
     renderSeriesBoard();
     renderRecords();
     renderStrategy();
+    renderTraits();
     document.querySelector("header").className = currentPlayer === "takuro" ? "p-takuro" : "p-shingo";
     document.getElementById("tab-umemura").className = "tab" + (currentPlayer === "umemura" ? " on" : "");
     document.getElementById("tab-takuro").className = "tab" + (currentPlayer === "takuro" ? " on" : "");
