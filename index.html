@@ -1328,7 +1328,12 @@ var HYOGO_MATCH = [
   document.getElementById("course-sel").addEventListener("change", function(){ currentCourse = this.value; render(); });
   document.getElementById("series-sel").addEventListener("change", function(){ currentSeries = this.value; render(); });
   document.getElementById("reload-btn").addEventListener("click", function(){ location.replace(location.pathname + "?v=" + Date.now()); });
-  document.getElementById("strategy-btn").addEventListener("click", function(){ document.getElementById("strategy").scrollIntoView({ behavior: "smooth", block: "start" }); });
+  document.getElementById("strategy-btn").addEventListener("click", function(){
+    var el = document.getElementById("strategy");
+    var hdr = document.querySelector("header");
+    var y = el.getBoundingClientRect().top + window.pageYOffset - (hdr ? hdr.offsetHeight : 0) - 8;
+    window.scrollTo({ top: y, behavior: "smooth" });
+  });
   render();
 })();
 </script>
