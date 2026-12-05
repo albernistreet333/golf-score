@@ -1025,12 +1025,9 @@ var HYOGO_MATCH = [
       var d = lastDate(x.name);
       if(d) playedList.push({ name: x.name, d: d }); else newList.push({ name: x.name });
     });
-    function lines(list, suffix){
-      return list.slice(0, 3).map(function(x, i){ return (i + 1) + ". " + esc(x.name) + "（" + suffix(x) + "）"; }).join("<br>");
-    }
     var html = "<b>✨相性良さそうなコース3選✨</b>";
-    if(playedList.length) html += "<br>【経験あり】<br>" + lines(playedList, function(x){ return x.d; });
-    if(newList.length) html += "<br>【未経験】<br>" + lines(newList, function(){ return "未"; });
+    if(playedList.length) html += "<br>【経験あり】<br>" + playedList.slice(0, 3).map(function(x, i){ return (i + 1) + ". " + esc(x.name) + "（" + x.d + "）"; }).join("<br>");
+    if(newList.length) html += "<br>【未経験】<br>" + newList.slice(0, 3).map(function(x, i){ return (i + 1) + ". " + esc(x.name); }).join("<br>");
     return html;
   }
   function detailHtml(r){
