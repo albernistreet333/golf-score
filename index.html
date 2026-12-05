@@ -19,6 +19,7 @@
   .sel-row{display:flex; gap:6px; margin-top:10px;}
   .hdr-sel{flex:1; min-width:0; font-size:13px; font-weight:700; color:#fff; background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.55); border-radius:9px; padding:8px 6px;}
   #reload-btn{font-size:13px; font-weight:700; color:#fff; background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.55); border-radius:999px; padding:5px 14px; cursor:pointer;}
+  #strategy-btn{font-size:13px; font-weight:700; color:#fff; background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.55); border-radius:999px; padding:5px 14px; cursor:pointer;}
   main{padding:14px 14px 90px; max-width:640px; margin:0 auto;}
   .card{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:14px;}
   .card h2{margin:0 0 10px; font-size:15px; color:var(--green-dark);}
@@ -80,7 +81,10 @@
 <header>
   <div class="head-row">
     <h1>our stats</h1>
-    <button id="reload-btn" type="button">↻ 更新</button>
+    <div style="display:flex; gap:8px;">
+      <button id="strategy-btn" type="button">🎯 必勝戦略</button>
+      <button id="reload-btn" type="button">↻ 更新</button>
+    </div>
   </div>
   <div class="tabs">
     <button class="tab on" id="tab-umemura">Shingo</button>
@@ -164,6 +168,13 @@
       <input type="file" id="file-import" accept=".json,application/json" style="display:none">
     </div>
     <p class="note">データはこの端末の中に保存されます。機種変更の前に「書き出す」でファイルを保存しておくと、「読み込む」で元に戻せます。</p>
+  </section>
+
+  <section class="card" id="strategy">
+    <h2>必勝戦略（<span id="stg-name">Shingo</span>）</h2>
+    <div id="stg-points" style="font-size:14px; line-height:1.9;"></div>
+    <div id="stg-detail" style="margin-top:12px; font-size:13px; line-height:1.9;"></div>
+    <p class="note">シリーズ戦（オープン戦を除く全期間）の対戦データから自動で集計しています。試合が増えると自動で更新されます。</p>
   </section>
 </main>
 <script>
@@ -706,6 +717,123 @@
     lines += "<div>最大連勝：しんご <b>" + maxSu + "連勝</b>／たくろー <b>" + maxSt + "連勝</b></div>";
     document.getElementById("rec-h2h").innerHTML = lines;
   }
+  function stgFeat(r){
+    var f = { tot: total(r), putts: (r.putts == null ? null : r.putts), b: 0, tpl: 0, tp3: 0, s13: 0, s1618: 0, par: {} };
+    if(r.holes) r.holes.forEach(function(h){
+      var d = h.s - h.par;
+      if(d <= -1) f.b++;
+      if(d >= 3) f.tpl++;
+      if(h.p >= 3) f.tp3++;
+      if(h.no <= 3) f.s13 += d;
+      if(h.no >= 16) f.s1618 += d;
+      if(!f.par[h.par]) f.par[h.par] = { n: 0, d: 0 };
+      f.par[h.par].n++; f.par[h.par].d += d;
+    });
+    return f;
+  }
+  function renderStrategy(){
+    document.getElementById("stg-name").textContent = NAMES[currentPlayer];
+    var opp = currentPlayer === "umemura" ? "takuro" : "umemura";
+    var byKey = {};
+    rounds.forEach(function(r){ (byKey[r.date + "|" + r.course] = byKey[r.date + "|" + r.course] || {})[r.player] = r; });
+    var keys = Object.keys(byKey).filter(function(k){ return byKey[k].umemura && byKey[k].takuro && !OPEN_MATCHES[k]; }).sort();
+    var M = [];
+    keys.forEach(function(k){
+      var mine = byKey[k][currentPlayer], op = byKey[k][opp];
+      var res = matchResult(mine, op);
+      if(!res || res === "draw") return;
+      M.push({ mine: mine, op: op, fm: stgFeat(mine), fo: stgFeat(op), res: res });
+    });
+    var ptsEl = document.getElementById("stg-points"), dtEl = document.getElementById("stg-detail");
+    if(M.length < 5){ ptsEl.innerHTML = "データがまだ少ないです。"; dtEl.innerHTML = ""; return; }
+    function av(arr, fn){ var vs = arr.map(fn).filter(function(x){ return x != null && !isNaN(x); }); return vs.length ? vs.reduce(function(a, b){ return a + b; }, 0) / vs.length : null; }
+    function f1(x){ return x == null ? "–" : String(Math.round(x * 10) / 10); }
+    function sg(x){ return x == null ? "–" : (x > 0 ? "+" + f1(x) : f1(x)); }
+    function pct(w, n){ return n ? Math.round(w / n * 100) : 0; }
+    var W = M.filter(function(m){ return m.res === "win"; });
+    var L = M.filter(function(m){ return m.res === "lose"; });
+    var lead = M.filter(function(m){ return m.mine.out < m.op.out; });
+    var trail = M.filter(function(m){ return m.mine.out > m.op.out; });
+    var leadW = lead.filter(function(m){ return m.res === "win"; }).length;
+    var trailW = trail.filter(function(m){ return m.res === "win"; }).length;
+    var bands = [[0, 89, "89以下"], [90, 94, "90〜94"], [95, 99, "95〜99"], [100, 999, "100以上"]].map(function(b){
+      var sub = M.filter(function(m){ return m.fm.tot >= b[0] && m.fm.tot <= b[1]; });
+      return { label: b[2], n: sub.length, w: sub.filter(function(m){ return m.res === "win"; }).length };
+    });
+    var bestLine = null;
+    [92, 94, 97, 99, 102].forEach(function(cut){
+      var lo = M.filter(function(m){ return m.fm.tot <= cut; }), hi = M.filter(function(m){ return m.fm.tot > cut; });
+      if(lo.length >= 5 && hi.length >= 5){
+        var loW = lo.filter(function(m){ return m.res === "win"; }).length;
+        var hiW = hi.filter(function(m){ return m.res === "win"; }).length;
+        var sep = loW / lo.length - hiW / hi.length;
+        if(!bestLine || sep > bestLine.sep) bestLine = { cut: cut, sep: sep, loN: lo.length, loW: loW, hiN: hi.length, hiW: hiW };
+      }
+    });
+    var tplW = av(W, function(m){ return m.fm.tpl; }), tplL = av(L, function(m){ return m.fm.tpl; });
+    var putW = av(W, function(m){ return m.fm.putts; }), putL = av(L, function(m){ return m.fm.putts; });
+    var tp3W = av(W, function(m){ return m.fm.tp3; }), tp3L = av(L, function(m){ return m.fm.tp3; });
+    var s13W = av(W, function(m){ return m.fm.s13; }), s13L = av(L, function(m){ return m.fm.s13; });
+    var s16W = av(W, function(m){ return m.fm.s1618; }), s16L = av(L, function(m){ return m.fm.s1618; });
+    var b1 = M.filter(function(m){ return m.fm.b >= 1; }), b0 = M.filter(function(m){ return m.fm.b === 0; });
+    var b1w = b1.filter(function(m){ return m.res === "win"; }).length, b0w = b0.filter(function(m){ return m.res === "win"; }).length;
+    var cands = [];
+    if(lead.length >= 5){
+      var lr = leadW / lead.length, tr = trail.length ? trailW / trail.length : 0;
+      cands.push({ s: (lr - tr) + (trailW === 0 && trail.length >= 5 ? 0.25 : 0), t: "<b>前半でリードを奪う</b>（前半リードした試合は" + leadW + "勝" + (lead.length - leadW) + "敗・勝率" + pct(leadW, lead.length) + "%。前半リードされた試合は" + trailW + "勝" + (trail.length - trailW) + "敗）" });
+    }
+    if(tplW != null && tplL != null && tplL - tplW >= 0.8){
+      cands.push({ s: (tplL - tplW) / 2, t: "<b>トリプル以上を減らす</b>（勝った試合は平均" + f1(tplW) + "個、負けた試合は" + f1(tplL) + "個。大叩きが負けに直結している）" });
+    }
+    if(bestLine && bestLine.sep >= 0.15){
+      cands.push({ s: bestLine.sep, t: "<b>スコア" + bestLine.cut + "以下で回る</b>（" + bestLine.cut + "以下の試合は勝率" + pct(bestLine.loW, bestLine.loN) + "%、" + (bestLine.cut + 1) + "以上では" + pct(bestLine.hiW, bestLine.hiN) + "%）" });
+    }
+    if(s13W != null && s13L != null && s13L - s13W >= 1.0){
+      cands.push({ s: (s13L - s13W) / 2, t: "<b>出だし3ホールを無難に</b>（負けた試合は序盤3ホールで平均" + sg(s13L) + "、勝った試合は" + sg(s13W) + "。出だしの崩れがそのまま負けに繋がっている）" });
+    }
+    if(s16W != null && s16L != null && s16L - s16W >= 1.0){
+      cands.push({ s: (s16L - s16W) / 2, t: "<b>上がり3ホールを崩さない</b>（負けた試合は終盤3ホールで平均" + sg(s16L) + "、勝った試合は" + sg(s16W) + "）" });
+    }
+    if(putW != null && putL != null && putL - putW >= 1.2){
+      cands.push({ s: (putL - putW) / 2.5, t: "<b>パットを抑える</b>（勝った試合の平均パット" + f1(putW) + "、負けた試合は" + f1(putL) + "。3パットは勝ち" + f1(tp3W) + "回／負け" + f1(tp3L) + "回）" });
+    }
+    if(b1.length >= 4 && b0.length >= 4){
+      var br = b1w / b1.length - b0w / b0.length;
+      if(br >= 0.2) cands.push({ s: br, t: "<b>バーディを1つ取る</b>（バーディを取った試合の勝率は" + pct(b1w, b1.length) + "%、取れなかった試合は" + pct(b0w, b0.length) + "%）" });
+    }
+    var winBird = av(W, function(m){ return m.fm.b; });
+    if(winBird != null && winBird < 0.3 && b0.length >= 8){
+      cands.push({ s: 0.3, t: "<b>バーディにこだわらずパーを拾う</b>（勝った試合のバーディは平均" + f1(winBird) + "個。攻めより堅実さで勝っている）" });
+    }
+    cands.sort(function(a, b){ return b.s - a.s; });
+    var top = cands.slice(0, 3);
+    ptsEl.innerHTML = "<b>勝ち筋のポイント</b>" + top.map(function(c, i){ return "<div>" + (i + 1) + ". " + c.t + "</div>"; }).join("");
+    var close = M.filter(function(m){ return Math.abs(m.fm.tot - m.fo.tot) <= 3; });
+    var closeW = close.filter(function(m){ return m.res === "win"; }).length;
+    var afterL = [], afterW = [];
+    for(var i = 1; i < M.length; i++){ if(M[i - 1].res === "lose") afterL.push(M[i]); else afterW.push(M[i]); }
+    var afterLW = afterL.filter(function(m){ return m.res === "win"; }).length;
+    var afterWW = afterW.filter(function(m){ return m.res === "win"; }).length;
+    function parAvg(fkey, par){
+      var vs = [];
+      M.forEach(function(m){ var v = m[fkey].par[par]; if(v && v.n) vs.push(v.d / v.n); });
+      return vs.length ? vs.reduce(function(a, b){ return a + b; }, 0) / vs.length : null;
+    }
+    function parLine(par){ return "Par" + par + " " + sg(parAvg("fm", par)) + "（相手 " + sg(parAvg("fo", par)) + "）"; }
+    var lines = [];
+    lines.push("通算 " + W.length + "勝" + L.length + "敗（シリーズ戦" + M.length + "試合）");
+    lines.push("前半リード時 " + leadW + "勝" + (lead.length - leadW) + "敗／前半リードされた時 " + trailW + "勝" + (trail.length - trailW) + "敗");
+    lines.push("スコア帯別勝率：" + bands.filter(function(b){ return b.n; }).map(function(b){ return b.label + " " + pct(b.w, b.n) + "%（" + b.n + "試合）"; }).join("・"));
+    lines.push("パット平均：勝った試合 " + f1(putW) + "／負けた試合 " + f1(putL) + "（3パット 勝ち" + f1(tp3W) + "回・負け" + f1(tp3L) + "回）");
+    lines.push("バーディ1個以上の試合 勝率" + pct(b1w, b1.length) + "%（" + b1.length + "試合）／0個の試合 勝率" + pct(b0w, b0.length) + "%（" + b0.length + "試合）");
+    lines.push("トリプル以上（1試合平均）：勝ち " + f1(tplW) + "個／負け " + f1(tplL) + "個");
+    lines.push("序盤3ホール（対パー）：勝ち " + sg(s13W) + "／負け " + sg(s13L) + "　上がり3ホール：勝ち " + sg(s16W) + "／負け " + sg(s16L));
+    lines.push("接戦（3打差以内）：" + closeW + "勝" + (close.length - closeW) + "敗（" + close.length + "試合）");
+    if(afterL.length) lines.push("負けた次の試合 勝率" + pct(afterLW, afterL.length) + "%（" + afterL.length + "試合）／勝った次の試合 勝率" + pct(afterWW, afterW.length) + "%（" + afterW.length + "試合）");
+    lines.push("Par別（1ホール平均）：" + parLine(3) + " ／ " + parLine(4) + " ／ " + parLine(5));
+    lines.push("勝った試合の平均像：スコア " + f1(av(W, function(m){ return m.fm.tot; })) + "・パット " + f1(av(W, function(m){ return m.fm.putts; })) + "・バーディ " + f1(av(W, function(m){ return m.fm.b; })) + "個・トリプル以上 " + f1(av(W, function(m){ return m.fm.tpl; })) + "個");
+    dtEl.innerHTML = "<b>詳細データ</b><br>" + lines.join("<br>");
+  }
   function renderSeriesBoard(){
     var maxS = computeSeries();
     var target = (currentSeries !== "all" && currentSeries !== "open") ? currentSeries : String(maxS);
@@ -1067,6 +1195,7 @@ var HYOGO_MATCH = [
     setupSeries();
     renderSeriesBoard();
     renderRecords();
+    renderStrategy();
     document.querySelector("header").className = currentPlayer === "takuro" ? "p-takuro" : "p-shingo";
     document.getElementById("tab-umemura").className = "tab" + (currentPlayer === "umemura" ? " on" : "");
     document.getElementById("tab-takuro").className = "tab" + (currentPlayer === "takuro" ? " on" : "");
@@ -1199,6 +1328,7 @@ var HYOGO_MATCH = [
   document.getElementById("course-sel").addEventListener("change", function(){ currentCourse = this.value; render(); });
   document.getElementById("series-sel").addEventListener("change", function(){ currentSeries = this.value; render(); });
   document.getElementById("reload-btn").addEventListener("click", function(){ location.replace(location.pathname + "?v=" + Date.now()); });
+  document.getElementById("strategy-btn").addEventListener("click", function(){ document.getElementById("strategy").scrollIntoView({ behavior: "smooth", block: "start" }); });
   render();
 })();
 </script>
