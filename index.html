@@ -178,11 +178,8 @@
   </section>
 
   <section class="card" id="traits">
-    <h2>それぞれの特徴</h2>
-    <div style="font-size:14px; line-height:1.9;">
-      <div><b>Shingo</b>：<span id="trait-umemura">–</span></div>
-      <div style="margin-top:10px;"><b>Takuro</b>：<span id="trait-takuro">–</span></div>
-    </div>
+    <h2>特徴（<span id="trait-name">Shingo</span>）</h2>
+    <div id="trait-text" style="font-size:14px; line-height:1.9;">–</div>
     <p class="note">シリーズ戦（オープン戦を除く全期間）のデータから自動で集計しています。試合が増えると自動で更新されます。</p>
   </section>
 </main>
@@ -908,8 +905,8 @@
     return s.join("。") + "。";
   }
   function renderTraits(){
-    document.getElementById("trait-umemura").textContent = traitSummary("umemura");
-    document.getElementById("trait-takuro").textContent = traitSummary("takuro");
+    document.getElementById("trait-name").textContent = NAMES[currentPlayer];
+    document.getElementById("trait-text").textContent = traitSummary(currentPlayer);
   }
   function renderSeriesBoard(){
     var maxS = computeSeries();
