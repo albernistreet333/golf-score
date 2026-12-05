@@ -950,7 +950,7 @@
     return prof;
   }
   var HYOGO_MATCH = [
-    { name: "六甲国際ゴルフ倶楽部 東コース", traits: ["long","wide","bunker"] },
+    { name: "六甲国際ゴルフ倶楽部 東コース", alias: "六甲国際ゴルフ倶楽部", traits: ["long","wide","bunker"] },
     { name: "廣野ゴルフ倶楽部", traits: ["long","bunker","woods"] },
     { name: "鳴尾ゴルフ倶楽部", traits: ["short","narrow","woods"] },
     { name: "よみうりカントリークラブ", traits: ["wide","updown","woods","blind"] },
@@ -987,9 +987,14 @@
     return scored.slice(0, 3);
   }
   function matchHtml(pid){
-    var m = matchCourses(pid);
-    if(!m.length) return "";
-    return "<b>✨相性良さそうなコース3選✨</b><br>" + m.map(function(c, i){ return (i + 1) + ". " + c.name; }).join("<br>");
+    var top = matchCourses(pid);
+    if(!top.length) return "";
+    function played(c){
+      var names = [c.name]; if(c.alias) names.push(c.alias);
+      var ds = rounds.filter(function(r){ return r.player === pid && names.indexOf(r.course) >= 0; }).map(function(r){ return r.date; }).sort();
+      return ds.length ? ds[ds.length - 1].replace(/-/g, ",") : "未";
+    }
+    return "<b>✨相性良さそうなコース3選✨</b><br>" + top.map(function(x, i){ return (i + 1) + ". " + esc(x.name) + "（" + played(x) + "）"; }).join("<br>");
   }
   function detailHtml(r){
     if(!r.holes || !r.holes.length) return "";
