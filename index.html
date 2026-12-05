@@ -1321,7 +1321,7 @@ var HYOGO_MATCH = [
     };
     reader.readAsText(f);
   });
-  function setTab(pid){ currentPlayer = pid; render(); }
+  function setTab(pid){ currentPlayer = pid; render(); window.scrollTo({ top: 0, behavior: "smooth" }); }
   document.getElementById("tab-umemura").addEventListener("click", function(){ setTab("umemura"); });
   document.getElementById("tab-takuro").addEventListener("click", function(){ setTab("takuro"); });
   document.getElementById("year-sel").addEventListener("change", function(){ currentYear = this.value; render(); });
